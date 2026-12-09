@@ -1,4 +1,4 @@
-name: Build
+name: Build BackgroundVideo
 
 on:
   push:
@@ -6,27 +6,49 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@v4
 
-      - name: Setup xmake
+      - name: Set up xmake
         uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
 
-      - uses: nttld/setup-ndk@v1
+      - name: Set up Android NDK r28c
+        uses: nttld/setup-ndk@v1
         id: ndk
         with:
           ndk-version: r28c
 
+      - name: Configure
+        run: |
+          xmake f -y -p android -a arm64-v8a -m release \
+            --ndk="${{ steps.ndk.outputs.ndk-path }}" \
+            --ndk_sdkver=28 \
+            --ndk_stdcxx=c++_shared
+
       - name: Build and package
         run: |
-          xmake f -y -p android -a arm64-v8a -m release --ndk=${{ steps.ndk.outputs.ndk-path }}
           xmake -y
+          test -f build/android/arm64-v8a/release/BackgroundVideo.levipack
+          test -f build/android/arm64-v8a/release/libBackgroundVideo.so
+          ls -lh build/android/arm64-v8a/release/BackgroundVideo.levipack
+          ls -lh build/android/arm64-v8a/release/libBackgroundVideo.so
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: BackgroundVideo-levipack
-          path: build/android/arm64-v8a/release/BackgroundVideo.levipack
+          name: BackgroundVideo-1.1.0-android-arm64
+          path: |
+            build/android/arm64-v8a/release/BackgroundVideo.levipack
+            build/android/arm64-v8a/release/libBackgroundVideo.so
           if-no-files-found: error
+          retention-days: 30

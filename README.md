@@ -2,7 +2,7 @@
 
 A native mod for [LeviLaunchroid](https://github.com/LiteLDev/LeviLaunchroid) that plays your own video (or shows one image)
 as the main menu background **instead of the Minecraft panorama**.
-Built for Minecraft Bedrock 26.62, Android arm64-v8a.
+Built for Minecraft Bedrock 1.27.0.20_RC0, Android arm64-v8a.
 
 ## How it works
 
@@ -14,9 +14,10 @@ In 26.x the menu buttons are a separate HTML-based UI drawn on top of a native c
    its own 2D texture (the six cube faces). The mod learns those six texture ids from the start of each menu frame, then
    skips exactly those draws and draws the video in their place, so the buttons still sit on top. (If a build uses a real
    cube map sampler instead, that is detected as well.)
-3. Menu detection reads the `ClientInstance` vtable (RTTI name `14ClientInstance`, slot 24 = `update`, slot 31 =
-   `getLocalPlayer`), the same way BedrockTools resolves other virtual functions. Both slots point at exactly the same
-   functions as the old byte-pattern signatures did on 26.62, but vtable slots survive recompiles better than byte patterns.
+3. Menu detection first tries the `ClientInstance` vtable (RTTI name `14ClientInstance`, slot 24 = `update`, slot 31 =
+   `getLocalPlayer`). Newer stripped builds such as 1.27.0.20_RC0 may not expose usable RTTI, so the mod automatically
+   falls back to panorama-led detection: it learns the stable six-face texture run from the leading draws and follows
+   those texture ids. No `ClientInstance` hook is required for the mod to work.
 4. Decoding and audio use Android's `MediaPlayer` over JNI, so any mp4 the phone can play works.
 5. The video is opened on a background thread while Minecraft is still starting (so it is ready when the menu appears,
    and the render thread is never blocked), loops while the menu shows, and pauses when you join a world.
@@ -98,6 +99,13 @@ so extra things a pack draws on the menu are never mistaken for it.
 If a pack still misbehaves, set `"debug_trace": true` in `config.json`, open the menu with the pack enabled, and send
 `log.txt`: it records what the menu draws frame by frame, including the size of the texture of each draw (`size0=WxH`).
 
+## 1.1.0 update
+
+- Updated the package target to Minecraft Bedrock `1.27.0.20_RC0`.
+- Added automatic panorama-led menu detection for stripped clients without usable `ClientInstance` RTTI.
+- Made stale panorama texture sets relearn automatically after 600 frames.
+- Kept the existing RTTI/vtable path as the preferred detector when it is available.
+
 ## Troubleshooting
 
 The mod writes `log.txt` next to `config.json` (the mod's config folder), rewritten on every start. It records
@@ -106,7 +114,7 @@ three menu frames, and a stat line every ~10 seconds. Send it along when reporti
 The same lines go to logcat under the tag `BackgroundVideo`.
 
 - `panorama replaced by video` means it is working.
-- `ClientInstance vtable not resolved`: RTTI is missing or the slot numbers changed in this Minecraft build; check `kSlotUpdate` / `kSlotGetLocalPlayer` in `src/Signatures.cpp`.
+- `ClientInstance vtable not resolved`: RTTI is missing or the slot numbers changed in this Minecraft build. This is non-fatal on 1.1.0; the mod logs that it is using panorama-led menu detection and continues.
 - `in menu ... but the panorama was never recognised`: the first draws of a menu frame do not look like six face quads; the trace in `log.txt` shows how the frame is drawn.
 - `learned panorama faces: ...` means the six face textures were found.
 - `cannot read a video at ...`: the path in `video_path` is wrong, or the launcher has no storage access to that file.

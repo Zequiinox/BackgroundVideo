@@ -602,10 +602,13 @@ bool replacePanorama(int fn, GLsizei count) {
     // The panorama is on screen in the main menu, but also behind other menu-like screens such as Profile, where the
     // game can have a local player (so "no local player" is not a reliable signal). Once the panorama has been seen,
     // keep looking for it for a second after the last sighting, wherever it shows up in the frame.
-    const bool menu = game::known() && game::inMenu();
+    const bool clientMenu = game::known() && game::inMenu();
     const bool recentlySeen = gFrameCount - gLastPanoFrame < 60;
-    if (!menu && !recentlySeen) return false;
-    ++gDrawsInMenu[fn];
+    const bool learning = gPanoTextures.empty();
+    // Newer clients can ship without usable ClientInstance RTTI. In that case the panorama itself is the
+    // menu signal: learn the same six-face run from the leading draws, then follow those texture ids.
+    const bool detect = clientMenu || recentlySeen || learning;
+    if (detect) ++gDrawsInMenu[fn];
     if (gTraceFrame) {
         static const char* const names[] = {"glDrawElements", "glDrawArrays", "glDrawElementsInstanced", "glDrawArraysInstanced", "glDrawRangeElements"};
         GLint traceProgram = 0;
@@ -615,8 +618,9 @@ bool replacePanorama(int fn, GLsizei count) {
     const int index = gFrameDraws++;
     if (gContext != EGL_NO_CONTEXT && eglGetCurrentContext() != gContext) return false;
 
-    // Learning only happens from the leading draws of a real menu frame.
-    const bool leading = menu && index < kLeadingDraws;
+    // Always inspect the leading draws so a returning menu can teach us new texture ids even when the
+    // ClientInstance detector is unavailable. Replacement still requires a learned panorama match.
+    const bool leading = index < kLeadingDraws;
     GLint program = 0;
     if (leading) {
         glGetIntegerv(GL_CURRENT_PROGRAM, &program);
@@ -630,7 +634,7 @@ bool replacePanorama(int fn, GLsizei count) {
 
     // Detection by the learned face textures works at any position in the frame; only quads (count 6) are checked.
     bool panorama = count == 6 && !gPanoTextures.empty() && isPanoramaTexture(texture0());
-    if (!panorama && leading) panorama = isCubemapProgram(static_cast<GLuint>(program));
+    if (!panorama && leading && detect) panorama = isCubemapProgram(static_cast<GLuint>(program));
     if (!panorama) {
         // A UI pack can draw its own full-screen background image right after the panorama, which would cover the
         // video. Once the video was drawn this frame, an image quad among the leading draws whose texture is LARGER
@@ -769,7 +773,9 @@ EGLBoolean swapBuffersDetour(EGLDisplay display, EGLSurface surface) {
         LOGI("video released");
     }
 
-    const bool menu = game::known() && game::inMenu();
+    const bool clientMenu = game::known() && game::inMenu();
+    const bool recentlySeen = gFrameCount - gLastPanoFrame < 60;
+    const bool menu = clientMenu || recentlySeen || gPanoThisFrame;
     // Log every time the panorama appears or disappears (e.g. when opening Profile) and, with debug_trace on,
     // trace the next two frames so a bug report shows what the screen is drawn like.
     if (gPanoThisFrame != gLastFramePano && gTransitionLogs < 40) {
@@ -780,12 +786,14 @@ EGLBoolean swapBuffersDetour(EGLDisplay display, EGLSurface surface) {
     gLastFramePano = gPanoThisFrame;
     gPanoThisFrame = false;
     // The game can reload its textures (e.g. around loading a world), which gives the panorama new texture ids.
-    // If menu frames keep passing without the known ids showing up, forget them so they are learned again.
-    if (menu && !gPanoTextures.empty()) {
+    // If the learned set goes stale, forget it so the next menu visit can teach the mod the new ids. This also
+    // keeps the panorama-led fallback working when ClientInstance RTTI is unavailable.
+    if (!gPanoTextures.empty()) {
         if (gLastFramePano) gNoPanoFrames = 0;
-        else if (++gNoPanoFrames == 120) {
-            LOGI("panorama textures not seen for 120 menu frames - relearning them");
+        else if (++gNoPanoFrames == 600) {
+            LOGI("panorama textures not seen for 600 frames - relearning them");
             gPanoTextures.clear();
+            gNoPanoFrames = 0;
         }
     } else {
         gNoPanoFrames = 0;
@@ -867,7 +875,7 @@ void setup(JavaVM* vm, const std::filesystem::path& resourceDir, const std::file
     gConfigDir = configDir;
     gConfig.videoPath = (configDir / "menu.mp4").string(); // default; overridden by config.json
     log::setFile(configDir / "log.txt");
-    LOGI("BackgroundVideo 1.0.0 starting");
+    LOGI("BackgroundVideo 1.1.0 starting");
     readConfig();
     writeDefaultConfigIfMissing();
     LOGI("config file: %s", configFile().c_str());

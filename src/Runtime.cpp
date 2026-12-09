@@ -60,7 +60,9 @@ bool Runtime::launcherContext() const {
 void Runtime::installGameHooks() {
     std::lock_guard lock(gInstallMutex);
     if (game::installed()) return;
-    game::install();
+    if (!game::install()) {
+        LOGW("ClientInstance detection unavailable - using panorama-led menu detection");
+    }
 }
 
 void Runtime::minecraftLoaded() {

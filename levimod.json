@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "id": "backgroundvideo",
-  "version": "1.0.0",
-  "minecraft_versions": ["26.62"],
+  "version": "1.1.0",
+  "minecraft_versions": ["1.27.0.20_RC0"],
   "info": {
     "name": "BackgroundVideo",
     "author": "Zequiinox",
