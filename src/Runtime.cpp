@@ -2,6 +2,7 @@
 #include "BackgroundVideo.hpp"
 #include "Game.hpp"
 #include "Hooks.hpp"
+#include "Log.hpp"
 #include "MenuUi.hpp"
 #include <android/log.h>
 #include <atomic>
