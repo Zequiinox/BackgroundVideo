@@ -1,0 +1,17 @@
+format = 4
+id = "github.com/Zequiinox/BackgroundVideo"
+version = "1.1.0"
+
+[info]
+name = "BackgroundVideo"
+description = "Play a video or image as the Minecraft Bedrock main-menu background on Android."
+tags = ["visual", "background", "menu"]
+logo = "https://raw.githubusercontent.com/Zequiinox/BackgroundVideo/refs/heads/main/assets/icon.png"
+
+[[variants.""]]
+side = "client"
+platform = "android-arm64"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/BackgroundVideo.mcmod"]

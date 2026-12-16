@@ -6,4 +6,5 @@ build/
 compile_commands.json
 *.so
 *.levipack
+*.mcmod
 resources/background.mp4

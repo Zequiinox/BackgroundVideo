@@ -33,12 +33,16 @@ If the video is missing or cannot be played, the mod steps aside and the normal 
 
 ## Setup
 
-1. Build and import `BackgroundVideo.levipack` (the video is **not** part of the build, and the mod never creates folders or writes files on the phone, apart from its own `config.json`):
+1. Install the published `BackgroundVideo.mcmod` from LeviMods/LIP, or download it from the [GitHub Releases](https://github.com/Zequiinox/BackgroundVideo/releases) page and import it in LeviLauncher's mod manager. The build does not include a personal video by default.
+
+   To build locally for Android ARM64 instead:
 
 ```sh
-xmake f -y -p android -a arm64-v8a -m release --ndk=/path/to/android-ndk-r28c
-xmake -y
+xmake f -y -p android -a arm64-v8a -m release --ndk=/path/to/android-ndk-r28c --ndk_sdkver=28 --ndk_stdcxx=c++_shared
+xmake -r -y
 ```
+
+   The build produces `BackgroundVideo.mcmod` and `libBackgroundVideo.so` in the xmake target directory.
 
 2. Copy your video or image to the mod's config folder as `menu.mp4` (that is the default `video_path`), or put it anywhere
    on the phone and set `video_path` in `config.json` to its full path:
@@ -59,7 +63,7 @@ In a world there is no menu background, so nothing is shown there; the video is 
 The mod only needs permission to *read* the video. If `video_path` is empty it looks for the file named in `video` (default `menu.mp4`)
 in the config folder instead.
 
-Edit `Author` in `src/Version.hpp` and `levimod.json` before you publish.
+The package listing metadata lives in `lip.toml`; keep its version in sync with `src/Version.hpp`. Tag releases as `v<version>` (for example, `v1.1.0`) so GitHub Actions publishes the `.mcmod` asset at the URL used by the listing.
 
 ## Config
 
